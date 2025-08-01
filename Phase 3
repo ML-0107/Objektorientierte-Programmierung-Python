@@ -1,0 +1,97 @@
+import json
+import tkinter as tk
+from tkinter import messagebox
+
+class FehlerHandler:
+    @staticmethod
+    def handle_io_error():
+        messagebox.showerror("Fehler", "Datei konnte nicht geöffnet werden. Bitte überprüfen Sie die Datei.")
+
+    @staticmethod
+    def handle_json_error():
+        messagebox.showerror("Fehler", "JSON-Format ist ungültig. Bitte überprüfen Sie die Daten.")
+
+class StudienKomponente:
+    def __init__(self, name, fortschritt):
+        self.name = name
+        self.fortschritt = fortschritt
+
+    def get_name(self):
+        return self.name
+
+    def get_fortschritt(self):
+        return self.fortschritt
+
+class Student(StudienKomponente):
+    def __init__(self, name, fortschritt, noten, module):
+        super().__init__(name, fortschritt)
+        self.noten = noten
+        self.module = module
+
+    def get_noten(self):
+        return self.noten
+
+    def get_module(self):
+        return self.module
+
+    def speichern(self, dateiname="daten.json"):
+        daten = {
+            "name": self.name,
+            "fortschritt": self.fortschritt,
+            "noten": self.noten,
+            "module": self.module
+        }
+        try:
+            with open(dateiname, "w") as file:
+                json.dump(daten, file)
+        except IOError:
+            FehlerHandler.handle_io_error()
+        except TypeError:
+            messagebox.showerror("Fehler", "Daten konnten nicht serialisiert werden.")
+
+    @staticmethod
+    def laden(dateiname="daten.json"):
+        try:
+            with open(dateiname, "r") as file:
+                daten = json.load(file)
+            return Student(daten["name"], daten["fortschritt"], daten["noten"], daten["module"])
+        except IOError:
+            FehlerHandler.handle_io_error()
+            return None
+        except json.JSONDecodeError:
+            FehlerHandler.handle_json_error()
+            return None
+        except KeyError:
+            messagebox.showerror("Fehler", "Ein erforderlicher Schlüssel fehlt in den Daten.")
+            return None
+
+class DashboardApp:
+    def __init__(self, root):
+        self.root = root
+        self.root.title("Studien-Dashboard")
+        self.student = Student("Matthias Loibl", 60.0, [1.3, 2.0, 1.7], ["Programmieren", "Mathematik", "Datenbanken"])
+
+        # GUI-Elemente
+        tk.Label(root, text="Studien-Dashboard", font=("Arial", 14)).pack(pady=10)
+        tk.Label(root, text=f"Name: {self.student.get_name()}").pack()
+        tk.Label(root, text=f"Fortschritt: {self.student.get_fortschritt()}%").pack()
+        tk.Label(root, text=f"Noten: {'; '.join(map(str, self.student.get_noten()))}").pack()
+        tk.Label(root, text=f"Module: {', '.join(self.student.get_module())}").pack()
+
+        tk.Button(root, text="Speichern", command=self.student.speichern).pack(pady=5)
+        tk.Button(root, text="Laden", command=self.laden_und_aktualisieren).pack(pady=5)
+
+    def laden_und_aktualisieren(self):
+        geladener_student = Student.laden()
+        if geladener_student:
+            self.student = geladener_student
+            messagebox.showinfo("Erfolg", "Daten erfolgreich geladen!")
+            # GUI aktualisieren
+            for widget in self.root.winfo_children():
+                widget.destroy()
+            self.__init__(self.root)
+
+if __name__ == "__main__":
+    root = tk.Tk()
+    app = DashboardApp(root)
+    root.mainloop()
